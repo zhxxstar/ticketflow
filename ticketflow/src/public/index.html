@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TicketFlow Demo</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, "Microsoft YaHei", sans-serif; background: #f0f2f5; color: #333; }
+
+.header { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.1); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+.header h1 { font-size: 20px; color: #1a1a2e; }
+.role-switcher { display: flex; gap: 8px; }
+.role-btn { padding: 8px 20px; border: 2px solid #ddd; border-radius: 6px; background: #fff; cursor: pointer; font-size: 14px; transition: .2s; }
+.role-btn:hover { border-color: #4361ee; }
+.role-btn.active { background: #4361ee; color: #fff; border-color: #4361ee; }
+
+.container { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+
+.card { background: #fff; border-radius: 10px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.card h2 { font-size: 16px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid #eee; }
+.form-row { display: flex; gap: 12px; margin-bottom: 12px; }
+.form-row label { font-size: 13px; color: #666; width: 70px; flex-shrink: 0; line-height: 34px; }
+.form-row input, .form-row textarea, .form-row select { flex: 1; padding: 7px 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; }
+.form-row textarea { height: 60px; resize: vertical; }
+.btn { padding: 8px 22px; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; transition: .15s; }
+.btn-primary { background: #4361ee; color: #fff; }
+.btn-primary:hover { background: #3a56d4; }
+.btn-success { background: #10b981; color: #fff; }
+.btn-success:hover { background: #059669; }
+.btn-warning { background: #f59e0b; color: #fff; }
+.btn-warning:hover { background: #d97706; }
+.btn-sm { padding: 5px 14px; font-size: 13px; }
+
+.ticket-list { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ticket-list th, .ticket-list td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #f0f0f0; }
+.ticket-list th { background: #fafafa; font-weight: 600; color: #555; font-size: 13px; }
+
+.badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+.badge-pending { background: #fef3c7; color: #92400e; }
+.badge-dispatched { background: #dbeafe; color: #1e40af; }
+.badge-doing { background: #e0e7ff; color: #3730a3; }
+.badge-done { background: #d1fae5; color: #065f46; }
+.badge-high { background: #fee2e2; color: #991b1b; }
+.badge-medium { background: #fef3c7; color: #92400e; }
+.badge-low { background: #e5e7eb; color: #374151; }
+
+.empty { text-align: center; color: #999; padding: 40px; font-size: 14px; }
+.hide { display: none; }
+
+.toast { position: fixed; top: 20px; right: 20px; padding: 12px 24px; border-radius: 6px; color: #fff; font-size: 14px; z-index: 999; animation: fadeIn .3s; }
+.toast-success { background: #10b981; }
+.toast-error { background: #ef4444; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>TicketFlow Demo</h1>
+  <div class="role-switcher">
+    <button class="role-btn active" onclick="switchRole('submitter')">提交者工作台</button>
+    <button class="role-btn" onclick="switchRole('dispatcher')">调度者工作台</button>
+    <button class="role-btn" onclick="switchRole('completer')">完成者工作台</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <div id="view-submitter">
+    <div class="card">
+      <h2>提交新工单</h2>
+      <div class="form-row"><label>标题</label><input id="s-title" placeholder="简要描述问题"></div>
+      <div class="form-row"><label>描述</label><textarea id="s-desc" placeholder="详细说明情况"></textarea></div>
+      <div class="form-row">
+        <label>优先级</label>
+        <select id="s-priority"><option value="low">低</option><option value="medium" selected>中</option><option value="high">高</option></select>
+      </div>
+      <div style="text-align:right;margin-top:8px;"><button class="btn btn-primary" onclick="submitTicket()">提交</button></div>
+    </div>
+    <div class="card">
+      <h2>我提交的工单</h2>
+      <table class="ticket-list">
+        <thead><tr><th>ID</th><th>标题</th><th>优先级</th><th>状态</th><th>处理人</th><th>更新时间</th></tr></thead>
+        <tbody id="s-tbody"></tbody>
+      </table>
+      <div id="s-empty" class="empty">暂无工单</div>
+    </div>
+  </div>
+
+  <div id="view-dispatcher" class="hide">
+    <div class="card">
+      <h2>待调度工单</h2>
+      <table class="ticket-list">
+        <thead><tr><th>ID</th><th>标题</th><th>优先级</th><th>提交者</th><th>提交时间</th><th>操作</th></tr></thead>
+        <tbody id="d-tbody"></tbody>
+      </table>
+      <div id="d-empty" class="empty">暂无待调度工单</div>
+    </div>
+    <div class="card">
+      <h2>已调度工单</h2>
+      <table class="ticket-list">
+        <thead><tr><th>ID</th><th>标题</th><th>优先级</th><th>处理人</th><th>状态</th></tr></thead>
+        <tbody id="d-done-tbody"></tbody>
+      </table>
+      <div id="d-done-empty" class="empty">暂无已调度工单</div>
+    </div>
+  </div>
+
+  <div id="view-completer" class="hide">
+    <div class="card">
+      <h2>待处理工单</h2>
+      <table class="ticket-list">
+        <thead><tr><th>ID</th><th>标题</th><th>优先级</th><th>处理人</th><th>描述</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="c-tbody"></tbody>
+      </table>
+      <div id="c-empty" class="empty">暂无待处理工单</div>
+    </div>
+    <div class="card">
+      <h2>已完成工单</h2>
+      <table class="ticket-list">
+        <thead><tr><th>ID</th><th>标题</th><th>优先级</th><th>状态</th><th>完成时间</th></tr></thead>
+        <tbody id="c-done-tbody"></tbody>
+      </table>
+      <div id="c-done-empty" class="empty">暂无已完成工单</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const API = '/api/tickets';
+const COMPLETERS = ['张工', '李工', '王工'];
+
+function formatTime(iso) {
+  if (!iso) return '-';
+  return new Date(iso).toLocaleString('zh-CN');
+}
+
+function statusLabel(s) {
+  const m = { pending:'待调度', dispatched:'已调度', doing:'处理中', done:'已完成' };
+  return '<span class="badge badge-' + s + '">' + (m[s]||s) + '</span>';
+}
+
+function priorityLabel(p) {
+  const m = { high:'高', medium:'中', low:'低' };
+  return '<span class="badge badge-' + p + '">' + (m[p]||p) + '</span>';
+}
+
+function toast(msg, type) {
+  const el = document.createElement('div');
+  el.className = 'toast toast-' + type;
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str || '';
+  return d.innerHTML;
+}
+
+function switchRole(role) {
+  document.querySelectorAll('.role-btn').forEach((b, i) =>
+    b.classList.toggle('active', ['submitter','dispatcher','completer'][i] === role)
+  );
+  ['submitter','dispatcher','completer'].forEach(r => {
+    document.getElementById('view-' + r).classList.toggle('hide', r !== role);
+  });
+  render(role);
+}
+
+async function fetchTickets() {
+  const res = await fetch(API);
+  return res.json();
+}
+
+async function submitTicket() {
+  const title = document.getElementById('s-title').value.trim();
+  const desc = document.getElementById('s-desc').value.trim();
+  const priority = document.getElementById('s-priority').value;
+  if (!title) { toast('请输入标题', 'error'); return; }
+  const res = await fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, description: desc, priority })
+  });
+  if (res.ok) {
+    document.getElementById('s-title').value = '';
+    document.getElementById('s-desc').value = '';
+    toast('工单提交成功', 'success');
+    render('submitter');
+  } else {
+    const data = await res.json();
+    toast(data.error || '提交失败', 'error');
+  }
+}
+
+async function dispatchTicket(id) {
+  const completer = prompt('指派给谁？\n可选处理人：' + COMPLETERS.join('、') + '\n请直接输入名字（如：张工）');
+  if (!completer) return;
+  const name = completer.trim();
+  if (!name) { toast('请输入处理人', 'error'); return; }
+  const res = await fetch(API + '/' + id + '/dispatch', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assignee: name })
+  });
+  if (res.ok) { toast(name + ' 指派成功', 'success'); render('dispatcher'); }
+  else { const data = await res.json(); toast(data.error || '操作失败', 'error'); }
+}
+
+async function changeStatus(id, action) {
+  const res = await fetch(API + '/' + id + '/' + action, { method: 'PATCH' });
+  if (res.ok) {
+    toast(action === 'start' ? '已开始处理' : '已标记完成', 'success');
+    render('completer');
+  } else {
+    const data = await res.json();
+    toast(data.error || '操作失败', 'error');
+  }
+}
+
+async function render(role) {
+  const tickets = await fetchTickets();
+
+  if (role === 'submitter') {
+    const tbody = document.getElementById('s-tbody');
+    const empty = document.getElementById('s-empty');
+    if (tickets.length === 0) { tbody.innerHTML = ''; empty.classList.remove('hide'); return; }
+    empty.classList.add('hide');
+    tbody.innerHTML = tickets.map(t =>
+      '<tr><td>' + t.id + '</td><td>' + esc(t.title) + '</td><td>' + priorityLabel(t.priority) +
+      '</td><td>' + statusLabel(t.status) + '</td><td>' + esc(t.assignee) + '</td><td>' +
+      formatTime(t.updated_at) + '</td></tr>'
+    ).join('');
+  }
+
+  if (role === 'dispatcher') {
+    const pending = tickets.filter(t => t.status === 'pending');
+    const dispatched = tickets.filter(t => t.status !== 'pending');
+
+    const tbody = document.getElementById('d-tbody');
+    const empty = document.getElementById('d-empty');
+    if (pending.length === 0) { tbody.innerHTML = ''; empty.classList.remove('hide'); }
+    else {
+      empty.classList.add('hide');
+      tbody.innerHTML = pending.map(t =>
+        '<tr><td>' + t.id + '</td><td>' + esc(t.title) + '</td><td>' + priorityLabel(t.priority) +
+        '</td><td>' + esc(t.submitter) + '</td><td>' + formatTime(t.created_at) +
+        '</td><td><button class="btn btn-primary btn-sm" onclick="dispatchTicket(' + t.id + ')">指派</button></td></tr>'
+      ).join('');
+    }
+
+    const dtbody = document.getElementById('d-done-tbody');
+    const dempty = document.getElementById('d-done-empty');
+    if (dispatched.length === 0) { dtbody.innerHTML = ''; dempty.classList.remove('hide'); }
+    else {
+      dempty.classList.add('hide');
+      dtbody.innerHTML = dispatched.map(t =>
+        '<tr><td>' + t.id + '</td><td>' + esc(t.title) + '</td><td>' + priorityLabel(t.priority) +
+        '</td><td>' + esc(t.assignee) + '</td><td>' + statusLabel(t.status) + '</td></tr>'
+      ).join('');
+    }
+  }
+
+  if (role === 'completer') {
+    const mine = tickets.filter(t => ['dispatched','doing'].includes(t.status));
+    const done = tickets.filter(t => t.status === 'done');
+
+    const tbody = document.getElementById('c-tbody');
+    const empty = document.getElementById('c-empty');
+    if (mine.length === 0) { tbody.innerHTML = ''; empty.classList.remove('hide'); }
+    else {
+      empty.classList.add('hide');
+      tbody.innerHTML = mine.map(t => {
+        const btn = t.status === 'dispatched'
+          ? '<button class="btn btn-warning btn-sm" onclick="changeStatus(' + t.id + ',\'start\')">开始处理</button>'
+          : '<button class="btn btn-success btn-sm" onclick="changeStatus(' + t.id + ',\'complete\')">标记完成</button>';
+        return '<tr><td>' + t.id + '</td><td>' + esc(t.title) + '</td><td>' + priorityLabel(t.priority) +
+          '</td><td>' + esc(t.assignee) + '</td><td>' + esc(t.description) + '</td><td>' + statusLabel(t.status) + '</td><td>' + btn + '</td></tr>';
+      }).join('');
+    }
+
+    const dtbody = document.getElementById('c-done-tbody');
+    const dempty = document.getElementById('c-done-empty');
+    if (done.length === 0) { dtbody.innerHTML = ''; dempty.classList.remove('hide'); }
+    else {
+      dempty.classList.add('hide');
+      dtbody.innerHTML = done.map(t =>
+        '<tr><td>' + t.id + '</td><td>' + esc(t.title) + '</td><td>' + priorityLabel(t.priority) +
+        '</td><td>' + statusLabel(t.status) + '</td><td>' + formatTime(t.completed_at) + '</td></tr>'
+      ).join('');
+    }
+  }
+}
+
+render('submitter');
+</script>
+</body>
+</html>
